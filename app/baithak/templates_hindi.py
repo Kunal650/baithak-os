@@ -1,4 +1,5 @@
-"""Hindi/Hinglish template pack for BaithakOS (Wave 4, Task 29/600).
+"""Hindi/Hinglish template pack for BaithakOS (Wave 4, Task 29/600;
+5 more templates added Wave 11, Task 89/600 -- 13 total).
 
 This module is the shipped proof behind the Wave-1 honesty rule:
 no "Hindi-first" marketing until Hindi templates + Hindi gate tests
@@ -335,6 +336,171 @@ _TEMPLATE_DEFS = (
             "Jaanch ke liye test wala command chalaye. Saare test "
             "pass hon tabhi samjhein ki tool sahi kaam kar raha hai. "
             "Koi test fail ho to woh baat chhupaye nahi.\n"
+        ),
+    },
+    # --- Wave 11 (Task 89): five more templates, same gates. ---
+    {
+        "id": "coding-hindi-bill-banao",
+        "category": "coding",
+        "language": "hindi",
+        "output_language": "hindi",
+        "title": "हिंदी bill बनाने वाला टूल",
+        "description": "सामान, दाम और कुल जोड़ वाला साफ़ bill, हिंदी "
+                       "नाम byte-exact रखते हुए।",
+        "goal": "एक हिंदी bill बनाने वाला टूल बनाओ: सामान का नाम, "
+                "गिनती और दाम जोड़कर कुल रकम दिखाए, ग्राहक का हिंदी "
+                f"नाम byte-exact रखे, {_QANOON} जैसे {_NUKTA} वाले "
+                "शब्द न बदले और test भी दे।",
+        "module_name": "bill_banao",
+        "required_sections": _CODING_SECTIONS_HI,
+        "sample_output": (
+            "# क्या बना\n\n"
+            "bill बनाने वाला टूल तैयार है। यह सामान का नाम, गिनती "
+            "और दाम जोड़कर कुल रकम साफ़ शब्दों में दिखाता है। "
+            f"ग्राहक का हिंदी नाम और {_QANOON} जैसे {_NUKTA} वाले "
+            "शब्द बिल्कुल वैसे ही रहते हैं, एक भी अक्षर बदले बिना।\n\n"
+            "# कैसे चलाएँ\n\n"
+            "पहले टूल चलाकर एक एक सामान जोड़ें, फिर कुल रकम देखें। "
+            f"दाम {_GALAT} लिखने पर टूल चुप नहीं रहता, वह साफ़ "
+            "शब्दों में बताता है कि क्या ठीक करना है। खाली bill "
+            "पर कुल रकम शून्य आती है।\n\n"
+            "# जाँच\n\n"
+            "सभी test पास हुए: एक सामान वाला मामला, कई सामान वाला "
+            "मामला, खाली bill वाला मामला और हिंदी नाम वाला मामला। "
+            "जाँच का आदेश README में लिखा है और वही चलाकर देखा "
+            "गया है।\n"
+        ),
+    },
+    {
+        "id": "coding-hinglish-stock-ginti",
+        "category": "coding",
+        "language": "hinglish",
+        "output_language": "hinglish",
+        "title": "Stock ginti tool (Hinglish)",
+        "description": "Dukaan ke stock ki ginti aur kam stock ki "
+                       "chetaavni wala tool, test ke saath.",
+        "goal": "Ek stock ginti tool banao: dukaan ke saaman ka naam "
+                "aur ginti jodo, kam stock par chetaavni do, test ke "
+                "saath README bhi chahiye, galat ginti par saaf "
+                "jawab do.",
+        "module_name": "stock_ginti",
+        "required_sections": _CODING_SECTIONS_HINGLISH,
+        "sample_output": (
+            "# Kya bana\n\n"
+            "Stock ginti tool taiyaar hai. Aap saaman ka naam aur "
+            "ginti jod sakte hain, aur jis saaman ka stock kam hai "
+            "us par chetaavni turant dikhti hai. Hindi naam bilkul "
+            "waisa hi rehta hai jaisa aap ne likha tha.\n\n"
+            "# Kaise chalaye\n\n"
+            "Pehle tool chalaye, phir ek saaman jodein aur kul "
+            "ginti dekhein. Galat ginti dene par tool saaf shabdon "
+            "mein batata hai ki kya galat hua, chup nahi rehta.\n\n"
+            "# Jaanch\n\n"
+            "Saare test pass hue: naya saaman jodna, kam stock ki "
+            "chetaavni aur khaali stock wala maamla. Jaanch ka "
+            "command README mein likha hai aur wahi chala kar dekha "
+            "gaya hai.\n"
+        ),
+    },
+    {
+        "id": "research-hindi-yojana-notes",
+        "category": "research",
+        "language": "hindi",
+        "output_language": "hindi",
+        "title": "Yojana notes का हिंदी सारांश",
+        "description": "अपनी local yojana notes से उद्धरण सहित हिंदी "
+                       "सारांश; web बिल्कुल नहीं।",
+        "goal": "मेरी local yojana notes से हिंदी सारांश बनाओ; हर "
+                "दावे के साथ source file और line का उद्धरण दो, web "
+                f"बिल्कुल मत खोलो, {_GALAT} उद्धरण नहीं चलेगा।",
+        "sources": ["inputs/yojana-notes.md"],
+        "research_prefix": "HI7",
+        "required_sections": _RESEARCH_SECTIONS,
+        "sample_sources": {
+            "inputs/yojana-notes.md": (
+                "पहला कदम सोमवार से शुरू होगा\n"
+                f"{_FILE} में हर काम की तारीख लिखी है\n"
+                "काम पूरा होने पर जाँच होगी\n"
+            ),
+        },
+        "sample_output": (
+            "# सारांश\n\n"
+            "## मुख्य बिंदु\n\n"
+            "- पहला कदम सोमवार से शुरू होगा। "
+            "[source: inputs/yojana-notes.md:1]\n"
+            f"- {_FILE} में हर काम की तारीख लिखी है। "
+            "[source: inputs/yojana-notes.md:2]\n"
+            "- काम पूरा होने पर जाँच होगी। "
+            "[source: inputs/yojana-notes.md:3]\n\n"
+            "## स्रोत\n\n"
+            "- inputs/yojana-notes.md\n"
+        ),
+    },
+    {
+        "id": "research-hinglish-school-notes",
+        "category": "research",
+        "language": "hinglish",
+        "output_language": "hindi",
+        "title": "School notes ka Hindi saaransh (Hinglish goal)",
+        "description": "Hinglish goal, Hindi summary: local school "
+                       "notes se cited saaransh, web bilkul nahi.",
+        "goal": "Mere school notes padh kar Hindi saaransh banao; "
+                "har daave ke saath source file aur line ka citation "
+                "do, web bilkul mat kholo, jo notes mein nahi hai "
+                "woh mat likho.",
+        "sources": ["inputs/school-notes.md"],
+        "research_prefix": "HI8",
+        "required_sections": _RESEARCH_SECTIONS,
+        "sample_sources": {
+            "inputs/school-notes.md": (
+                "परीक्षा अगले महीने होगी\n"
+                "गणित की तैयारी हर दिन होती है\n"
+                f"{_QANOON} का पाठ {_ZAROORI} है\n"
+            ),
+        },
+        "sample_output": (
+            "# सारांश\n\n"
+            "## मुख्य बिंदु\n\n"
+            "- परीक्षा अगले महीने होगी। "
+            "[source: inputs/school-notes.md:1]\n"
+            "- गणित की तैयारी हर दिन होती है। "
+            "[source: inputs/school-notes.md:2]\n"
+            f"- {_QANOON} का पाठ {_ZAROORI} है। "
+            "[source: inputs/school-notes.md:3]\n\n"
+            "## स्रोत\n\n"
+            "- inputs/school-notes.md\n"
+        ),
+    },
+    {
+        "id": "docs-hindi-faq",
+        "category": "docs",
+        "language": "hindi",
+        "output_language": "hindi",
+        "title": "हिंदी आम सवाल जवाब",
+        "description": "आम सवाल, साफ़ जवाब और मदद वाला हिंदी दस्तावेज़; "
+                       "कोई झूठा दावा नहीं।",
+        "goal": "मेरे project के लिए हिंदी आम सवाल जवाब लिखो: आम "
+                "सवाल, साफ़ जवाब और मदद का हिस्सा हो; जो बात सच "
+                f"नहीं है वह मत लिखो, {_NUKTA} वाला text byte-exact "
+                "रखो।",
+        "outputs": ["docs/faq-hindi.md"],
+        "required_sections": ["आम सवाल", "जवाब", "मदद"],
+        "sample_output": (
+            "# आम सवाल\n\n"
+            "सबसे पहला सवाल यही आता है कि यह टूल किसके काम का है "
+            "और इसे चलाने के लिए क्या चाहिए। दूसरा सवाल यह है कि "
+            "क्या इसके लिए internet चाहिए या यह बिना internet के "
+            "भी चलता है।\n\n"
+            "# जवाब\n\n"
+            "यह टूल आपके अपने computer पर चलता है, internet "
+            f"चलाना {_ZAROORI} नहीं है। आपका data आपके पास ही "
+            f"रहता है। {_QANOON} जैसे {_NUKTA} वाले शब्द बिल्कुल "
+            "वैसे ही रहते हैं, टूल उन्हें बदलता नहीं है।\n\n"
+            "# मदद\n\n"
+            "कुछ समझ न आए तो पहले उदाहरण देखकर वैसा ही करके देखें। "
+            "फिर भी बात न बने तो जाँच वाला आदेश चलाएँ और जो "
+            "परिणाम आए वह वैसा ही लिखकर भेजें, ताकि मदद करने "
+            "वाला असली बात देख सके।\n"
         ),
     },
 )

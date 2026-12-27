@@ -18,9 +18,13 @@ Loop, per goal:
             escalates, the rest are blocked (ledgered, not run). Later
             waves are chunks of ``wave_size``; a task escalating in a
             later wave parks that branch and the next wave still runs.
-            Execution inside a wave is sequential and in contract order:
-            deterministic ledger order and merge order on a low-end PC
-            beat parallelism here.
+            Execution inside a wave is sequential by default. With
+            ``parallel_workers > 1`` worker execution and gate checking
+            run in a thread pool per attempt round, but boss verdicts,
+            merges, and ledger logging still happen sequentially in
+            contract order, so merge order and ledger order stay
+            deterministic and gates are unchanged. The pilot always
+            runs alone.
 3. RUN      each attempt gets a fresh :class:`baithak.jail.TaskJail`
             under ``work_dir/<run_id>/<task_id>/attempt-<n>`` and the
             declared outputs only. Worker crashes, timeouts and
@@ -134,6 +138,7 @@ import secrets
 import subprocess
 import sys
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping, Optional, Sequence, Union
 
@@ -512,6 +517,7 @@ class Boss:
         test_timeout_s: float = 60.0,
         default_test_command: Optional[Sequence[str]] = None,
         run_id: Optional[str] = None,
+        parallel_workers: int = 1,
     ) -> None:
         if isinstance(max_rework, bool) or not isinstance(max_rework, int) \
                 or max_rework < 0:
@@ -521,6 +527,11 @@ class Boss:
             raise BossError(f"wave_size must be an int >= 1, got {wave_size!r}")
         if timeout_s <= 0 or test_timeout_s <= 0:
             raise BossError("timeout_s and test_timeout_s must be positive")
+        if isinstance(parallel_workers, bool) or not isinstance(
+                parallel_workers, int) or parallel_workers < 1:
+            raise BossError(
+                f"parallel_workers must be an int >= 1, got "
+                f"{parallel_workers!r}")
         if isinstance(ledger, Ledger) and \
                 getattr(ledger, "_signing_key", None) is not None:
             # Caller supplied an already-signed ledger: keep their key.
@@ -548,6 +559,7 @@ class Boss:
         self.test_timeout_s = float(test_timeout_s)
         self.default_test_command = default_test_command
         self.run_id = run_id or uuid.uuid4().hex[:12]
+        self.parallel_workers = parallel_workers
 
     # -- ledger ---------------------------------------------------------
 
@@ -1055,136 +1067,210 @@ class Boss:
 
     # -- one task ---------------------------------------------------------------
 
-    def _run_task(self, item, wave_no, factory):
+    def _invalid_result(self, item, wave_no):
         task_id, title = item["task_id"], item["title"]
-        if item["errors"]:
-            reasons = [e["message"] for e in item["errors"]]
-            self._log("task_escalated", task_id=task_id, title=title,
-                      wave=wave_no, status="escalated",
-                      reason="invalid contract; worker never ran",
-                      contract_errors=item["errors"])
+        reasons = [e["message"] for e in item["errors"]]
+        self._log("task_escalated", task_id=task_id, title=title,
+                  wave=wave_no, status="escalated",
+                  reason="invalid contract; worker never ran",
+                  contract_errors=item["errors"])
+        return _redact_value(
+            {"task_id": task_id, "title": title, "wave": wave_no,
+             "status": "escalated", "verdict": None, "attempts": 0,
+             "merged": [], "reasons": reasons,
+             "contract_errors": item["errors"], "feedback": []})
+
+    def _attempt_once(self, item, wave_no, factory, attempt, feedback):
+        """Run worker + boss gates for one attempt. No ledger, no merge.
+
+        Safe to run in a thread pool: each attempt has its own jail,
+        and all deciding/logging/merging happens later, sequentially,
+        in :meth:`_decide_attempt`. Gates are exactly the sequential
+        ones -- parallelism changes scheduling, never standards.
+        """
+        task_id, title = item["task_id"], item["title"]
+        jail_root = (self.work_dir / self.run_id / task_id
+                     / f"attempt-{attempt}")
+        jail = TaskJail(jail_root, list(item["outputs"]))
+        task = dict(item["contract"])
+        task.update({k: v for k, v in item["extras"].items()
+                     if k not in task})
+        task.update({
+            "id": task_id, "title": title,
+            "outputs": list(item["outputs"]),
+            "attempt": attempt, "wave": wave_no,
+            "feedback": copy.deepcopy(feedback),
+        })
+        submission = self._invoke_worker(factory, task, attempt,
+                                         feedback, jail)
+        findings, artefacts, evidence, checks_run = self._check_attempt(
+            item, jail, submission)
+        return {
+            "submission": submission,
+            "findings": findings,
+            "artefacts": artefacts,
+            "evidence": evidence,
+            "checks_run": checks_run,
+        }
+
+    def _decide_attempt(self, item, wave_no, attempt, feedback,
+                        feedback_history, outcome):
+        """Boss decision for one checked attempt, in contract order.
+
+        Logs attempt/submission/verdict, merges on PASS, schedules
+        retry or escalation. Returns (result_or_None, next_feedback);
+        result is set only when the task is finished.
+        """
+        task_id, title = item["task_id"], item["title"]
+        submission = outcome["submission"]
+        findings = outcome["findings"]
+        artefacts = outcome["artefacts"]
+        evidence = outcome["evidence"]
+        checks_run = outcome["checks_run"]
+        self._log("attempt_started", task_id=task_id, title=title,
+                  wave=wave_no, attempt=attempt,
+                  outputs=list(item["outputs"]),
+                  feedback_present=feedback is not None)
+        self_report = submission.get("self_report")
+        claimed_status = (self_report.get("claimed_status")
+                          if isinstance(self_report, Mapping) else None)
+        claimed_cost = submission.get("cost_inr", 0)
+        cost_ok = _valid_cost(claimed_cost)
+        self._log(
+            "worker_submitted", task_id=task_id, title=title,
+            wave=wave_no, attempt=attempt,
+            worker_status=submission.get("status"),
+            provider=submission.get("provider"),
+            scenario=submission.get("scenario"),
+            seeded_fault=submission.get("seeded_fault") is True,
+            self_report_claimed_status=claimed_status,
+            self_report_trusted=False,
+            cost_inr=claimed_cost if cost_ok else 0,
+            cost_inr_claimed=claimed_cost if cost_ok else None,
+            cost_trusted=False,
+        )
+        verdict = _verdict_of(findings)
+        merged = []
+        if verdict == PASS:
+            merged, merge_findings = self._merge(artefacts)
+            if merge_findings:
+                findings = findings + merge_findings
+                verdict = REJECT
+                merged = []
+        reasons = [f["message"] for f in findings]
+        self._log(
+            "verdict", task_id=task_id, title=title, wave=wave_no,
+            attempt=attempt, verdict=verdict, decided_by="boss",
+            reasons=reasons, findings=findings, checks_run=checks_run,
+            evidence=evidence, merged=merged,
+            cost_inr=claimed_cost if cost_ok else 0,
+        )
+        if verdict == PASS:
+            self._log("task_merged", task_id=task_id, title=title,
+                      wave=wave_no, attempt=attempt, merged=merged,
+                      evidence=evidence)
             return _redact_value(
-                {"task_id": task_id, "title": title, "wave": wave_no,
-                 "status": "escalated", "verdict": None, "attempts": 0,
-                 "merged": [], "reasons": reasons,
-                 "contract_errors": item["errors"], "feedback": []})
-
-        feedback = None
-        feedback_history = []
-        last_verdict, last_reasons = None, []
-        for attempt in range(1, self.max_rework + 2):
-            jail_root = (self.work_dir / self.run_id / task_id
-                         / f"attempt-{attempt}")
-            jail = TaskJail(jail_root, list(item["outputs"]))
-            task = dict(item["contract"])
-            task.update({k: v for k, v in item["extras"].items()
-                         if k not in task})
-            task.update({
-                "id": task_id, "title": title,
-                "outputs": list(item["outputs"]),
-                "attempt": attempt, "wave": wave_no,
-                "feedback": copy.deepcopy(feedback),
-            })
-            self._log("attempt_started", task_id=task_id, title=title,
+                {"task_id": task_id, "title": title,
+                 "wave": wave_no, "status": "passed",
+                 "verdict": PASS, "attempts": attempt,
+                 "merged": merged, "reasons": [],
+                 "evidence": evidence,
+                 "feedback": feedback_history}), None
+        # Feedback goes back to the worker, into the ledger, and
+        # into the result: redact it once, here, before any of those.
+        next_feedback = _redact_value({
+            "task_id": task_id,
+            "attempt": attempt,
+            "verdict": verdict,
+            "findings": findings,
+            "reasons": reasons,
+            "previous_artefacts": evidence,
+            "instruction": (
+                "Upar wale findings fix karo aur poore artefacts "
+                "dobara bhejo / Fix the findings above and resubmit "
+                "the complete artefacts. The boss re-checks the raw "
+                "artefacts; a self-report claiming success is never "
+                "trusted."),
+        })
+        feedback_history.append(copy.deepcopy(next_feedback))
+        if attempt <= self.max_rework:
+            self._log("retry_scheduled", task_id=task_id, title=title,
                       wave=wave_no, attempt=attempt,
-                      outputs=list(item["outputs"]),
-                      feedback_present=feedback is not None)
+                      next_attempt=attempt + 1, verdict=verdict,
+                      feedback=next_feedback)
+            return None, next_feedback
+        self._log("task_escalated", task_id=task_id, title=title,
+                  wave=wave_no, attempt=attempt,
+                  status="escalated", last_verdict=verdict,
+                  reason=f"still {verdict} after {attempt} "
+                         f"attempt(s) (max {self.max_rework} "
+                         "rework); parked for a human, nothing "
+                         "merged, never silently accepted",
+                  feedback=next_feedback)
+        return _redact_value(
+            {"task_id": task_id, "title": title,
+             "wave": wave_no, "status": "escalated",
+             "verdict": verdict, "attempts": attempt,
+             "merged": [], "reasons": reasons,
+             "feedback": feedback_history}), None
 
-            submission = self._invoke_worker(factory, task, attempt,
-                                             feedback, jail)
-            self_report = submission.get("self_report")
-            claimed_status = (self_report.get("claimed_status")
-                              if isinstance(self_report, Mapping) else None)
-            claimed_cost = submission.get("cost_inr", 0)
-            cost_ok = _valid_cost(claimed_cost)
-            self._log(
-                "worker_submitted", task_id=task_id, title=title,
-                wave=wave_no, attempt=attempt,
-                worker_status=submission.get("status"),
-                provider=submission.get("provider"),
-                scenario=submission.get("scenario"),
-                seeded_fault=submission.get("seeded_fault") is True,
-                self_report_claimed_status=claimed_status,
-                self_report_trusted=False,
-                cost_inr=claimed_cost if cost_ok else 0,
-                cost_inr_claimed=claimed_cost if cost_ok else None,
-                cost_trusted=False,
-            )
-
-            findings, artefacts, evidence, checks_run = self._check_attempt(
-                item, jail, submission)
-            verdict = _verdict_of(findings)
-            merged = []
-            if verdict == PASS:
-                merged, merge_findings = self._merge(artefacts)
-                if merge_findings:
-                    findings = findings + merge_findings
-                    verdict = REJECT
-                    merged = []
-            reasons = [f["message"] for f in findings]
-            self._log(
-                "verdict", task_id=task_id, title=title, wave=wave_no,
-                attempt=attempt, verdict=verdict, decided_by="boss",
-                reasons=reasons, findings=findings, checks_run=checks_run,
-                evidence=evidence, merged=merged,
-                cost_inr=claimed_cost if cost_ok else 0,
-            )
-            last_verdict, last_reasons = verdict, reasons
-
-            if verdict == PASS:
-                self._log("task_merged", task_id=task_id, title=title,
-                          wave=wave_no, attempt=attempt, merged=merged,
-                          evidence=evidence)
-                return _redact_value(
-                    {"task_id": task_id, "title": title,
-                     "wave": wave_no, "status": "passed",
-                     "verdict": PASS, "attempts": attempt,
-                     "merged": merged, "reasons": [],
-                     "evidence": evidence,
-                     "feedback": feedback_history})
-
-            # Feedback goes back to the worker, into the ledger, and
-            # into the result: redact it once, here, before any of those.
-            feedback = _redact_value({
-                "task_id": task_id,
-                "attempt": attempt,
-                "verdict": verdict,
-                "findings": findings,
-                "reasons": reasons,
-                "previous_artefacts": evidence,
-                "instruction": (
-                    "Upar wale findings fix karo aur poore artefacts "
-                    "dobara bhejo / Fix the findings above and resubmit "
-                    "the complete artefacts. The boss re-checks the raw "
-                    "artefacts; a self-report claiming success is never "
-                    "trusted."),
-            })
-            feedback_history.append(copy.deepcopy(feedback))
-            if attempt <= self.max_rework:
-                self._log("retry_scheduled", task_id=task_id, title=title,
-                          wave=wave_no, attempt=attempt,
-                          next_attempt=attempt + 1, verdict=verdict,
-                          feedback=feedback)
-            else:
-                self._log("task_escalated", task_id=task_id, title=title,
-                          wave=wave_no, attempt=attempt,
-                          status="escalated", last_verdict=verdict,
-                          reason=f"still {verdict} after {attempt} "
-                                 f"attempt(s) (max {self.max_rework} "
-                                 "rework); parked for a human, nothing "
-                                 "merged, never silently accepted",
-                          feedback=feedback)
-                return _redact_value(
-                    {"task_id": task_id, "title": title,
-                     "wave": wave_no, "status": "escalated",
-                     "verdict": last_verdict, "attempts": attempt,
-                     "merged": [], "reasons": last_reasons,
-                     "feedback": feedback_history})
+    def _run_task(self, item, wave_no, factory):
+        if item["errors"]:
+            return self._invalid_result(item, wave_no)
+        feedback, feedback_history = None, []
+        for attempt in range(1, self.max_rework + 2):
+            outcome = self._attempt_once(item, wave_no, factory,
+                                         attempt, feedback)
+            result, feedback = self._decide_attempt(
+                item, wave_no, attempt, feedback, feedback_history,
+                outcome)
+            if result is not None:
+                return result
         raise AssertionError("unreachable: attempt loop always returns")
+
+    def _run_wave_parallel(self, wave, wave_no, factory, workers):
+        """Run one wave with parallel workers, deterministic boss order.
+
+        Attempt rounds: every still-active task's worker+gate check
+        runs in the thread pool; then the boss decides, merges, and
+        ledgers each attempt sequentially in contract order. Retries
+        join the next round with their feedback. Results come back in
+        contract order regardless of completion order.
+        """
+        states = [{
+            "item": item, "attempt": 0, "feedback": None,
+            "history": [], "result": None,
+        } for item in wave]
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            while any(s["result"] is None for s in states):
+                active = [s for s in states if s["result"] is None]
+                futures = {}
+                for state in active:
+                    if state["item"]["errors"]:
+                        continue
+                    state["attempt"] += 1
+                    futures[id(state)] = pool.submit(
+                        self._attempt_once, state["item"], wave_no,
+                        factory, state["attempt"], state["feedback"])
+                # Collect in contract order; decide in contract order.
+                for state in active:
+                    if state["item"]["errors"]:
+                        state["result"] = self._invalid_result(
+                            state["item"], wave_no)
+                        continue
+                    outcome = futures[id(state)].result()
+                    result, feedback = self._decide_attempt(
+                        state["item"], wave_no, state["attempt"],
+                        state["feedback"], state["history"], outcome)
+                    state["feedback"] = feedback
+                    if result is not None:
+                        state["result"] = result
+        return [s["result"] for s in states]
 
     # -- the loop -----------------------------------------------------------------
 
-    def run_goal(self, goal, tasks, *, worker_factory=None):
+    def run_goal(self, goal, tasks, *, worker_factory=None,
+                 parallel_workers=None):
         """Run one goal: validate, pilot, waves, check, merge, ledger.
 
         Returns a plain JSON-serialisable dict: goal, status
@@ -1199,11 +1285,18 @@ class Boss:
             raise BossError("tasks must be a non-empty list of task contracts")
         factory = worker_factory or self.worker_factory or (
             lambda task, attempt, feedback: MockWorker("pass"))
+        workers = self.parallel_workers if parallel_workers is None \
+            else parallel_workers
+        if isinstance(workers, bool) or not isinstance(workers, int) \
+                or workers < 1:
+            raise BossError(
+                f"parallel_workers must be an int >= 1, got {workers!r}")
 
         prepared = self._prepare(list(tasks))
         self._log("goal_started", goal=goal.strip(),
                   task_ids=[p["task_id"] for p in prepared],
                   max_rework=self.max_rework, wave_size=self.wave_size,
+                  parallel_workers=workers,
                   ledger_signing=self.ledger_signing)
         for item in prepared:
             self._log("contract_validated", task_id=item["task_id"],
@@ -1224,6 +1317,14 @@ class Boss:
                       task_ids=[p["task_id"] for p in wave],
                       pilot=wave_no == 1)
             wave_results = []
+            if wave_no > 1 and pilot_passed and workers > 1 \
+                    and len(wave) > 1:
+                # Parallel workers, deterministic boss order (see
+                # _run_wave_parallel). Pilot wave above stays alone.
+                wave_results = self._run_wave_parallel(
+                    wave, wave_no, factory, workers)
+                results.extend(wave_results)
+                wave = []
             for item in wave:
                 if wave_no > 1 and not pilot_passed:
                     reason = ("pilot task did not pass; siblings stay "

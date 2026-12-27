@@ -64,6 +64,20 @@ Guarantees
   behaviour is unchanged and the dashboard carries an honest
   "signing not checked" note: an unsigned/forged boss PASS would
   count, so do not present such a board as authenticated.
+- Live ledger view (Wave 11 Task 91): a recent-verdicts timeline
+  (latest verdict entries first, in ledger append order -- the
+  ledger is append-only, so entry order is the timeline) and
+  per-wave progress bars. Wave progress counts unique tasks per
+  wave; a task's state is its latest qualifying verdict/running
+  entry in that wave, so a reject-then-pass retry shows as passed
+  while the rejection stays visible in the timeline. With a
+  signing key, only signature-trusted boss verdicts move wave
+  state or appear in the timeline (forged/unsigned boss verdicts
+  and worker verdicts never do); without a key the timeline
+  labels each verdict's actor (boss / worker / unrecorded) so a
+  worker claim is never presented as a boss verdict, matching
+  the unsigned board's counting.
+
 - Invalid money values raise instead of silently becoming ₹0 --
   the board must never lie by omission. That includes garbage on
   unverified/rejected entries, non-finite (NaN/inf) and negative
@@ -96,8 +110,12 @@ except Exception:  # pragma: no cover - standalone use without package
 
 __all__ = [
     "Stats",
+    "WaveProgress",
+    "RecentVerdict",
     "load_entries",
     "compute_stats",
+    "wave_progress",
+    "recent_verdicts",
     "format_rupees",
     "render_dashboard",
     "write_dashboard",
@@ -631,6 +649,172 @@ def compute_stats(entries: Sequence[Mapping[str, Any]],
                  unsigned_boss_verdicts=unsigned_boss)
 
 
+@dataclass(frozen=True)
+class WaveProgress:
+    """Unique-task progress for one wave, computed from entries."""
+
+    wave: Any                 # normalized wave value, None = unrecorded
+    tasks: int                # unique tasks seen in this wave
+    passed: int
+    rejected: int             # latest state reject/rework/blocked
+    running: int
+    other: int                # no qualifying verdict yet
+
+    @property
+    def percent(self) -> float:
+        return 100.0 * self.passed / self.tasks if self.tasks else 0.0
+
+
+@dataclass(frozen=True)
+class RecentVerdict:
+    """One verdict entry for the live timeline (newest first)."""
+
+    index: int                # position in the ledger (0-based)
+    task_id: Any
+    title: str
+    wave: Any
+    verdict: str              # pass / reject / rework / blocked
+    actor: str                # boss / worker / unrecorded
+    date: Any
+    reason: Any
+
+
+def _wave_key(entry: Mapping[str, Any]) -> Any:
+    raw = entry.get("wave")
+    if raw is None or isinstance(raw, bool) or raw == "":
+        return None
+    if isinstance(raw, float) and raw.is_integer():
+        return int(raw)
+    if isinstance(raw, str) and raw.strip().lstrip("-").isdigit():
+        return int(raw.strip())
+    return raw
+
+
+def _verdict_bucket(entry: Mapping[str, Any]) -> str:
+    """pass/reject/rework/blocked/running/other, corrections resolved."""
+    bucket = _money_bucket(entry)
+    if bucket == "correction":
+        corrected = _money_bucket(
+            {"verdict": entry.get("corrected_verdict")})
+        return corrected if corrected in (
+            "pass", "reject", "rework", "blocked") else "other"
+    if bucket in ("pass", "reject", "rework", "blocked", "running"):
+        return bucket
+    return "running" if _status_of(entry) == "running" else "other"
+
+
+def _actor_label(entry: Mapping[str, Any]) -> str:
+    if _is_boss_entry(entry):
+        return "boss"
+    actors = [entry[k] for k in _BOSS_ACTOR_KEYS if k in entry]
+    if actors:
+        return "worker"
+    return "unrecorded"
+
+
+def _qualifying_state(entry: Mapping[str, Any],
+                      signing_key: Optional[bytes]) -> Optional[str]:
+    """Task state this entry may set, or None if it may not.
+
+    Signed mode: verdicts move state only from signature-trusted
+    boss entries (forged/unsigned boss and worker verdicts never
+    override); running entries may come from anyone. Unsigned
+    mode matches the board's counting: any verdict/running entry
+    qualifies, and the timeline labels its actor.
+    """
+    bucket = _verdict_bucket(entry)
+    if bucket == "other":
+        return None
+    if bucket == "running":
+        return "running"
+    if signing_key is not None:
+        boss = _is_boss_entry(entry)
+        if not boss or not _signature_trusted(
+                entry, boss, _money_bucket(entry), signing_key):
+            return None
+    return bucket
+
+
+def wave_progress(
+        entries: Sequence[Mapping[str, Any]],
+        signing_key: Optional[Union[bytes, bytearray,
+                                    memoryview]] = None,
+) -> list[WaveProgress]:
+    """Per-wave unique-task progress, waves in numeric order.
+
+    A task's state in a wave is its latest qualifying entry there
+    (see _qualifying_state): reject-then-pass shows passed, the
+    rejection itself stays in the recent-verdicts timeline. A
+    task appearing in two waves counts in both. Entries with no
+    wave group under wave=None, listed last.
+    """
+    sign_key = _validate_signing_key(signing_key)
+    states: dict[Any, dict[str, str]] = {}
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, Mapping):
+            raise TypeError(
+                f"entry {index}: expected dict, got {type(entry).__name__}")
+        wave = _wave_key(entry)
+        tasks = states.setdefault(wave, {})
+        key = _task_key(entry, index)
+        state = _qualifying_state(entry, sign_key)
+        if state is not None:
+            tasks[key] = state
+        else:
+            tasks.setdefault(key, "other")
+    result = []
+    for wave in sorted(states, key=lambda w: (
+            w is None, not isinstance(w, int), w if isinstance(w, int)
+            else str(w))):
+        counts = {"pass": 0, "reject": 0, "running": 0, "other": 0}
+        for state in states[wave].values():
+            counts["reject" if state in ("reject", "rework", "blocked")
+                   else state] += 1
+        result.append(WaveProgress(
+            wave=wave, tasks=len(states[wave]), passed=counts["pass"],
+            rejected=counts["reject"], running=counts["running"],
+            other=counts["other"]))
+    return result
+
+
+def recent_verdicts(
+        entries: Sequence[Mapping[str, Any]],
+        limit: int = 10,
+        signing_key: Optional[Union[bytes, bytearray,
+                                    memoryview]] = None,
+) -> list[RecentVerdict]:
+    """Latest verdict entries, newest first (ledger append order).
+
+    Signed mode lists only signature-trusted boss verdicts;
+    unsigned mode lists every verdict with its actor labelled.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"limit must be a non-negative int, got {limit!r}")
+    sign_key = _validate_signing_key(signing_key)
+    found: list[RecentVerdict] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, Mapping):
+            raise TypeError(
+                f"entry {index}: expected dict, got {type(entry).__name__}")
+        bucket = _verdict_bucket(entry)
+        if bucket not in ("pass", "reject", "rework", "blocked"):
+            continue
+        if _qualifying_state(entry, sign_key) is None:
+            continue
+        task_id = _first(entry, _ID_KEYS)
+        title = _first(entry, _TITLE_KEYS)
+        if title is None:
+            title = (f"Task {task_id}" if task_id is not None
+                     else f"Task {index + 1}")
+        found.append(RecentVerdict(
+            index=index, task_id=task_id, title=str(title),
+            wave=_wave_key(entry), verdict=bucket,
+            actor=_actor_label(entry),
+            date=_first(entry, _DATE_KEYS),
+            reason=_first(entry, _REASON_KEYS)))
+    return list(reversed(found[-limit:])) if limit else []
+
+
 def format_rupees(amount: float) -> str:
     """₹ with Indian digit grouping: ₹0, ₹1,250, ₹1,25,000.50."""
     sign = "-" if amount < 0 else ""
@@ -705,6 +889,21 @@ _LABELS = {
     "unsigned_boss": ("बिना हस्ताक्षर बॉस फैसले (बाहर)",
                       "Bina hastakshar boss faisle (bahar)",
                       "Unsigned/forged boss verdicts (excluded)"),
+    "live": ("लाइव लेजर", "Live ledger", "Live ledger"),
+    "recent_verdicts": ("हाल के फैसले", "Haal ke faisle",
+                        "Recent verdicts"),
+    "wave_progress": ("लहर की प्रगति", "Wave progress",
+                      "Wave progress"),
+    "no_verdicts": ("अभी कोई फैसला दर्ज नहीं है।",
+                    "Abhi koi faisla darj nahi hai.",
+                    "No verdicts recorded yet."),
+    "no_wave": ("लहर दर्ज नहीं", "Wave darj nahi", "Wave unrecorded"),
+    "actor_boss": ("बॉस", "Boss", "Boss"),
+    "actor_worker": ("काम करने वाला", "Worker", "Worker"),
+    "actor_unrecorded": ("कर्ता दर्ज नहीं", "Actor darj nahi",
+                         "Actor unrecorded"),
+    "status_rework": ("दोबारा काम", "REWORK", "Rework"),
+    "status_blocked": ("रुका हुआ", "BLOCKED", "Blocked"),
     "tasks": ("काम के कार्ड", "Kaam ke card", "Task cards"),
     "reason": ("कारण", "Wajah", "Reason"),
     "worker": ("काम करने वाला", "Kaam karne wala", "Worker"),
@@ -776,7 +975,7 @@ h1{font-size:clamp(1.4rem,4vw,2.2rem);margin:0 0 4px}
 .badge{display:inline-block;border-radius:999px;padding:2px 10px;
  font-size:.8rem;font-weight:700;margin-bottom:8px}
 .badge.pass{background:#123524;color:#7be495}
-.badge.reject{background:#3d1714;color:#ff9d97}
+.badge.reject,.badge.rework,.badge.blocked{background:#3d1714;color:#ff9d97}
 .badge.running{background:#3a2d0d;color:#f0c35c}
 .badge.other{background:#232b3f;color:#aeb8c8}
 .card h3{margin:0 0 8px;font-size:1.05rem;overflow-wrap:anywhere}
@@ -788,6 +987,20 @@ code{background:#10131a;border:1px solid #2c3650;border-radius:6px;
 a{color:#7db4ff}
 .empty{color:#aeb8c8;border:1px dashed #2c3650;border-radius:14px;
  padding:20px;text-align:center}
+.live{background:#171c28;border:2px solid #2c3650;border-radius:16px;
+ padding:20px;margin-bottom:24px}
+.live h2{margin:0 0 14px;font-size:1.05rem;color:#c9d4e8}
+.live h3{margin:18px 0 10px;font-size:.95rem;color:#c9d4e8}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{border-left:3px solid #2c3650;padding:6px 0 6px 14px;
+ position:relative;overflow-wrap:anywhere}
+.timeline li.pass{border-left-color:#2fbf71}
+.timeline li.reject,.timeline li.rework,.timeline li.blocked{
+ border-left-color:#e5534b}
+.timeline .badge{margin:0 8px 0 0}
+.wavebar{margin:0 0 12px}
+.wavebar .meta{display:flex;justify-content:space-between;gap:12px}
+.wavebar .bar{height:12px;margin:4px 0 0}
 footer{color:#aeb8c8;text-align:center;margin-top:28px;font-size:.9rem}
 @media print{body{background:#fff;color:#000}.board,.card{background:#fff}}
 """.strip()
@@ -855,11 +1068,65 @@ def _card_html(entry: Mapping[str, Any], index: int,
     return "\n".join(line for line in lines if line)
 
 
+def _live_html(records: Sequence[Mapping[str, Any]],
+               signing_key: Optional[bytes],
+               recent_limit: int) -> str:
+    """Live ledger view: recent verdicts timeline + wave bars."""
+    verdicts = recent_verdicts(records, limit=recent_limit,
+                               signing_key=signing_key)
+    if verdicts:
+        items = []
+        for item in verdicts:
+            heading = _esc(item.title)
+            if item.task_id is not None:
+                heading = f"#{_esc(item.task_id)} · {heading}"
+            meta = [_label("actor_" + item.actor)]
+            if item.wave is not None:
+                meta.append(f'{_label("wave")}: {_esc(item.wave)}')
+            if item.date is not None:
+                meta.append(_esc(item.date))
+            reason = (f' — {_esc(item.reason)}'
+                      if item.reason is not None else "")
+            items.append(
+                f'<li class="{item.verdict}">'
+                f'<span class="badge {item.verdict}">'
+                f'{_label("status_" + item.verdict)}</span>'
+                f"<strong>{heading}</strong>{reason}"
+                f'<div class="meta">{" · ".join(meta)}</div></li>')
+        timeline = ('<ol class="timeline">\n' + "\n".join(items)
+                    + "\n</ol>")
+    else:
+        timeline = f'<div class="empty">{_label("no_verdicts")}</div>'
+    bars = []
+    for wave in wave_progress(records, signing_key=signing_key):
+        name = (_label("no_wave") if wave.wave is None
+                else f'{_label("wave")} {_esc(wave.wave)}')
+        detail = (f"{wave.passed}/{wave.tasks} · "
+                  f"{wave.percent:.1f}% · "
+                  f'{_label("rejected")}: {wave.rejected} · '
+                  f'{_label("running")}: {wave.running}')
+        bars.append(
+            f'<div class="wavebar"><div class="meta"><span>{name}</span>'
+            f"<span>{detail}</span></div>"
+            f'<div class="bar" role="img" aria-label="Wave '
+            f'{_esc(wave.wave)}: {wave.passed} of {wave.tasks} passed">'
+            f'<div style="width:{min(100.0, wave.percent):.2f}%">'
+            f"</div></div></div>")
+    return f"""<section class="live" aria-label="Live ledger">
+<h2>{_label("live")}</h2>
+<h3>{_label("recent_verdicts")}</h3>
+{timeline}
+<h3>{_label("wave_progress")}</h3>
+{"".join(bars) if bars else f'<div class="empty">{_label("empty")}</div>'}
+</section>"""
+
+
 def render_dashboard(entries: Union[Iterable[Mapping[str, Any]], str, Path],
                      total: int = DEFAULT_TOTAL,
                      title: str = DEFAULT_TITLE,
                      signing_key: Optional[Union[bytes, bytearray,
-                                                 memoryview]] = None) -> str:
+                                                 memoryview]] = None,
+                     recent_limit: int = 10) -> str:
     """Render the full dashboard HTML string from ledger entries/JSONL path."""
     records = load_entries(entries)
     stats = compute_stats(records, total=total, signing_key=signing_key)
@@ -904,6 +1171,7 @@ def render_dashboard(entries: Union[Iterable[Mapping[str, Any]], str, Path],
 <p class="computed">{_label("money_rule")}</p>
 <p class="computed">{_label("signing_checked" if stats.signature_checked else "signing_not_checked")} · {_label("unsigned_boss")}: {stats.unsigned_boss_verdicts}</p>
 </section>
+{_live_html(records, _validate_signing_key(signing_key), recent_limit)}
 <section class="cards">
 <h2>{_label("tasks")}</h2>
 <div class="cards">

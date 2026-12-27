@@ -9,15 +9,25 @@ system: a Boss agent breaks a goal into specialist tasks, worker agents run
 them in waves, the Boss checks every result, rejects garbar (bad work), and
 merges only what passes. Every task goes into a public ledger.
 
+<p align="center">
+  <img src="docs/demo.gif" alt="60-second BaithakOS demo: Hinglish goal, boss assigns Coder/Tester/Docs, REJECT garbar stamp, retry, PASS stamps, ledger board" width="560">
+</p>
+
+<p align="center">
+  <strong>🎬 Documentary:</strong>
+  <a href="https://youtu.be/Y_45VGAKvAQ">Episode 1 — 24/600: Pehle Din Naam Reject, Ab Code Chal Raha Hai</a>
+  ·
+  <a href="https://www.youtube.com/@600AgentsEkBaithak">600 Agents, Ek Baithak on YouTube</a>
+</p>
+
 > **Honest proof — read this first**
 >
 > | Ledger | Cost so far | Income so far | Users | Stars |
 > |---|---|---|---|---|
-> | **61 / 600** tasks boss-checked and passed | **₹0** | **₹0** | **0** | **0** |
+> | **85 / 600** tasks boss-checked and passed | **₹0** | **₹0** | **0** | **0** |
 >
-> Status on 2026-12-27: Waves 1–7 plus 3 Wave 8 tasks (61 tasks) passed boss check
-> (78/600; see `LEDGER.md` — Wave 8 is in progress and its running
-> tasks do not count yet). The full test suite was re-run in this
+> Status on 2026-12-27: Waves 1–10 complete plus Wave 11 in progress
+> (92/600; see `LEDGER.md` — running tasks do not count yet). The full test suite was re-run in this
 > exact repo-ready layout on 2026-12-27 — **578/578 tests passing**
 > (Python standard
 > library only), including the injection red-team suite whose Wave 4
@@ -168,7 +178,7 @@ pass/reject, cost, and proof. Rejections are listed, not hidden. Human
 contributions, when they exist, are credited separately and never counted
 toward the 600 agent-tasks.
 
-Current board (2026-12-27): **78/600 passed · cost ₹0 · income ₹0 ·
+Current board (2026-12-27): **92/600 passed · cost ₹0 · income ₹0 ·
 users 0 · stars 0 at push (2026-12-27).**
 
 ## Roadmap (waves, not date promises)
@@ -202,11 +212,12 @@ users 0 · stars 0 at push (2026-12-27).**
   audit, Episode 1 voice sample and Scene 5 animation V2, signing-aware
   board counting, wheel build/install test, docs and contributor packs,
   claim refresh.
-- **Wave 8 — in progress, local only:** final push-tree refresh and
-  Episode 1 build. Public repo push still waits for identity
-  verification (Kunal650) and Kunal's login step at push time;
-  documentary channel creation still waits for voice + animation
-  samples passing the owner.
+- **Wave 8 — done (67/600):** final push-tree refresh, Episode 1 build,
+  and the public repo pushed live (author verified).
+- **Wave 9 — done (75/600):** Episode 1 scenes, captions, thumbnails, CI.
+- **Wave 10 — done (84/600):** Episode 1 final assembly and publish on
+  the dedicated YouTube channel; Episode 2 script.
+- **Wave 11 — in progress:** Episode 2 production and repo upkeep.
 - **Later, only if proven:** a live Ollama smoke test; setup/support
   offers and template packs only after the launch gate passes. No
   income is promised at any stage.

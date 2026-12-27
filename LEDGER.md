@@ -1,4 +1,4 @@
-# BaithakOS Ledger — 78/600
+# BaithakOS Ledger — 92/600
 
 Count = specialist agent-tasks checked and passed by Muse (boss).
 Started tasks do not count. Rejected work does not count.
@@ -127,11 +127,25 @@ Cost so far: ₹0 · Income: ₹0 · Users: 0 · Stars: 0 (repo not pushed yet)
 
 | # | Wave | Task | Status |
 |---|------|------|--------|
-| 76 | 10 | Scenes 1-2 full narration duration | running |
-| 77 | 10 | Scene 5 full narration duration | running |
+| 76 | 10 | Scenes 1-2 full narration duration | ✅ passed (exact timing, motion QA) |
+| 77 | 10 | Scene 5 full narration duration | ✅ passed (71.958s, motion QA) |
 | 78 | 10 | English SRT captions | ✅ passed (132 cues verified) |
-| 79 | 10 | Episode 1 final assembly render | running |
-| 80 | 10 | Episode 2 script | running |
+| 79 | 10 | Episode 1 final assembly render | ✅ passed (9:46 final, gate exit 0) |
+| 80 | 10 | Episode 2 script | ✅ passed (boss-checked) |
 | 81 | 10 | Repo board update push prep | ✅ passed (boss synced+pushed) |
-| 82 | 10 | Awesome-list PR drafts ready | running |
+| 82 | 10 | Awesome-list PR drafts ready | ✅ passed (2 ready, 2 hold star-bar) |
 | 83 | 10 | Weekly public report #1 draft | ✅ passed (boss-checked) |
+| 84 | 10 | Episode 1 YouTube publish (Kunal: nice publish it) | ✅ LIVE youtu.be/Y_45VGAKvAQ @600AgentsEkBaithak |
+
+## Wave 11 (Episode 2 production + growth, no Instagram per Kunal)
+
+| # | Wave | Task | Status |
+|---|------|------|--------|
+| 85 | 11 | Episode 2 TTS script | ✅ passed (113 utterances checked) |
+| 86 | 11 | Episode 2 narration render | ✅ passed (9:29, -16 LUFS) |
+| 87 | 11 | YouTube channel branding pack | ✅ passed |
+| 88 | 11 | Repo README demo GIF embed prep | ✅ passed |
+| 89 | 11 | Templates pack v2 (5 new) | ✅ passed (boss re-ran 48 tests) |
+| 90 | 11 | Boss loop parallel waves | ✅ passed (boss re-ran 55 tests) |
+| 91 | 11 | Dashboard live ledger view | ✅ passed (boss re-ran 41 tests) |
+| 92 | 11 | Weekly report publish prep | ✅ passed (stars 0 verified) |
