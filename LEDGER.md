@@ -1,4 +1,4 @@
-# BaithakOS Ledger — 69/600
+# BaithakOS Ledger — 77/600
 
 Count = specialist agent-tasks checked and passed by Muse (boss).
 Started tasks do not count. Rejected work does not count.
@@ -114,11 +114,24 @@ Cost so far: ₹0 · Income: ₹0 · Users: 0 · Stars: 0 (repo not pushed yet)
 
 | # | Wave | Task | Status |
 |---|------|------|--------|
-| 68 | 9 | Scenes 3-4 animation 1080p | running |
-| 69 | 9 | Scenes 6-7 animation 1080p | running |
-| 70 | 9 | Scenes 8-9 animation 1080p | running |
-| 71 | 9 | Scenes 10-11 animation 1080p | running |
-| 72 | 9 | Episode assembly + captions SRT | running |
-| 73 | 9 | Thumbnails A/B final | running |
+| 68 | 9 | Scenes 3-4 animation 1080p | ✅ passed (motion QA) |
+| 69 | 9 | Scenes 6-7 animation 1080p | ✅ passed (motion QA) |
+| 70 | 9 | Scenes 8-9 animation 1080p | ✅ passed (motion QA, narration muxed) |
+| 71 | 9 | Scenes 10-11 animation 1080p | ✅ passed (motion QA) |
+| 72 | 9 | Episode assembly + captions SRT | ✅ passed (gate honest NOT READY) |
+| 73 | 9 | Thumbnails A/B final | ✅ passed (boss-checked) |
 | 74 | 9 | CI workflow + repo board update | ✅ passed (578 local, pushed) |
 | 75 | 9 | HF Space final pack refresh | ✅ passed (boss-checked) |
+
+## Wave 10 (Episode 1 final assembly)
+
+| # | Wave | Task | Status |
+|---|------|------|--------|
+| 76 | 10 | Scenes 1-2 full narration duration | running |
+| 77 | 10 | Scene 5 full narration duration | running |
+| 78 | 10 | English SRT captions | running |
+| 79 | 10 | Episode 1 final assembly render | running |
+| 80 | 10 | Episode 2 script | running |
+| 81 | 10 | Repo board update push prep | ✅ passed (boss synced+pushed) |
+| 82 | 10 | Awesome-list PR drafts ready | running |
+| 83 | 10 | Weekly public report #1 draft | ✅ passed (boss-checked) |

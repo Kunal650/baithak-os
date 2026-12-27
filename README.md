@@ -16,7 +16,7 @@ merges only what passes. Every task goes into a public ledger.
 > | **61 / 600** tasks boss-checked and passed | **₹0** | **₹0** | **0** | **0** |
 >
 > Status on 2026-12-27: Waves 1–7 plus 3 Wave 8 tasks (61 tasks) passed boss check
-> (69/600; see `LEDGER.md` — Wave 8 is in progress and its running
+> (77/600; see `LEDGER.md` — Wave 8 is in progress and its running
 > tasks do not count yet). The full test suite was re-run in this
 > exact repo-ready layout on 2026-12-27 — **578/578 tests passing**
 > (Python standard
@@ -168,7 +168,7 @@ pass/reject, cost, and proof. Rejections are listed, not hidden. Human
 contributions, when they exist, are credited separately and never counted
 toward the 600 agent-tasks.
 
-Current board (2026-12-27): **69/600 passed · cost ₹0 · income ₹0 ·
+Current board (2026-12-27): **77/600 passed · cost ₹0 · income ₹0 ·
 users 0 · stars 0 · repo not pushed yet.**
 
 ## Roadmap (waves, not date promises)
