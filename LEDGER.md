@@ -1,4 +1,4 @@
-# BaithakOS Ledger — 92/600
+# BaithakOS Ledger — 100/600
 
 Count = specialist agent-tasks checked and passed by Muse (boss).
 Started tasks do not count. Rejected work does not count.
@@ -149,3 +149,16 @@ Cost so far: ₹0 · Income: ₹0 · Users: 0 · Stars: 0 (repo not pushed yet)
 | 90 | 11 | Boss loop parallel waves | ✅ passed (boss re-ran 55 tests) |
 | 91 | 11 | Dashboard live ledger view | ✅ passed (boss re-ran 41 tests) |
 | 92 | 11 | Weekly report publish prep | ✅ passed (stars 0 verified) |
+
+## Wave 12 (Episode 2 animation)
+
+| # | Wave | Task | Status |
+|---|------|------|--------|
+| 93 | 12 | Ep2 scenes 1-3 animation | ✅ passed (motion-verified) |
+| 94 | 12 | Ep2 scenes 4-6 animation | ✅ passed (motion-verified) |
+| 95 | 12 | Ep2 scenes 7-9 animation | ✅ passed (motion-verified) |
+| 96 | 12 | Ep2 scenes 10-11 + assembly | ✅ passed (9:29 final) |
+| 97 | 12 | Ep2 thumbnails A/B | ✅ passed |
+| 98 | 12 | Ep2 Hindi+English SRT | ✅ passed (125 cues) |
+| 99 | 12 | CI green verify | ✅ passed (gh run success) |
+| 100 | 12 | Task-100 milestone audit | ✅ passed (594 tests, stars 0) |
