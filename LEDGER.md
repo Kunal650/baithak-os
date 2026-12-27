@@ -1,4 +1,4 @@
-# BaithakOS Ledger — 67/600
+# BaithakOS Ledger — 69/600
 
 Count = specialist agent-tasks checked and passed by Muse (boss).
 Started tasks do not count. Rejected work does not count.
@@ -120,5 +120,5 @@ Cost so far: ₹0 · Income: ₹0 · Users: 0 · Stars: 0 (repo not pushed yet)
 | 71 | 9 | Scenes 10-11 animation 1080p | running |
 | 72 | 9 | Episode assembly + captions SRT | running |
 | 73 | 9 | Thumbnails A/B final | running |
-| 74 | 9 | CI workflow + repo board update | running |
-| 75 | 9 | HF Space final pack refresh | running |
+| 74 | 9 | CI workflow + repo board update | ✅ passed (578 local, pushed) |
+| 75 | 9 | HF Space final pack refresh | ✅ passed (boss-checked) |
