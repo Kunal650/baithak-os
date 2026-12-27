@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Kunal650/baithak-os/security/policy
+    about: Do not report vulnerabilities in public issues — see SECURITY.md for the private route.
+  - name: Questions and discussion
+    url: https://github.com/Kunal650/baithak-os/discussions
+    about: Ask how something works, or show what you built with BaithakOS.

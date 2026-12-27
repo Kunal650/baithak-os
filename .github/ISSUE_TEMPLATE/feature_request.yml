@@ -1,0 +1,38 @@
+name: Feature request
+description: Propose something BaithakOS should do — small and provable beats big and vague.
+title: "[feature] "
+labels: ["enhancement", "needs discussion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        BaithakOS rule: **prove one piece, check it, then scale.** The
+        smallest version that proves the idea is the best proposal.
+        Hindi/Hinglish/English all welcome.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Who hits this problem, and what happens today without it?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed smallest version
+      description: The minimal change that would prove this works, and how a quality gate would check it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways to solve it, including doing nothing. Honest trade-offs help.
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraint check
+      options:
+        - label: Works local-first / offline, or clearly says why it cannot
+        - label: Needs no paid API, signup, or key by default (₹0 to run)
+        - label: Does not require bypassing any provider quota or rate limit

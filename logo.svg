@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title desc">
+  <title id="title">BaithakOS logo</title>
+  <desc id="desc">A baithak seen from above: one large marigold boss dot in the centre, a ring of indigo worker dots around it, and one faded red rejected dot pushed out of the ring with a cross — the quality gate is in the logo. Original geometric artwork, CC BY 4.0.</desc>
+
+  <!-- Ring the workers sit on -->
+  <circle cx="120" cy="120" r="78" fill="none" stroke="#3B3F8F" stroke-width="2" stroke-dasharray="3 7" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Worker dots (indigo) -->
+  <g fill="#3B3F8F">
+    <circle cx="120.0" cy="42.0" r="11"/>
+    <circle cx="159.0" cy="52.5" r="11"/>
+    <circle cx="198.0" cy="120.0" r="11"/>
+    <circle cx="187.5" cy="159.0" r="11"/>
+    <circle cx="159.0" cy="187.5" r="11"/>
+    <circle cx="120.0" cy="198.0" r="11"/>
+    <circle cx="81.0" cy="187.5" r="11"/>
+    <circle cx="52.5" cy="159.0" r="11"/>
+    <circle cx="42.0" cy="120.0" r="11"/>
+    <circle cx="52.5" cy="81.0" r="11"/>
+    <circle cx="81.0" cy="52.5" r="11"/>
+  </g>
+
+  <!-- The rejected dot: faded red, pushed out of the ring, crossed.
+       Red is reserved for REJECTED in BaithakOS visuals. -->
+  <g opacity="0.55">
+    <circle cx="203" cy="65" r="11" fill="#C62828"/>
+    <path d="M196 58 L210 72 M210 58 L196 72" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Boss dot (marigold), raised with an indigo ring -->
+  <circle cx="120" cy="120" r="27" fill="none" stroke="#3B3F8F" stroke-width="3"/>
+  <circle cx="120" cy="120" r="21" fill="#F5A623"/>
+</svg>

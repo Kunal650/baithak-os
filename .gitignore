@@ -1,0 +1,55 @@
+# Secrets — never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*
+*secret*
+id_rsa*
+.aws/
+.gnupg/
+.netrc
+.baithak-signing-key
+*.signing-key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local runtime state (ledger/dashboard outputs are generated, not source,
+# unless a release explicitly snapshots them)
+*.db
+*.sqlite
+*.sqlite3
+.baithak/
+runs/
+output/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Media renders (documentary masters live outside the code repo)
+*.mp4
+*.mov
+*.wav
+*.mp3

@@ -1,0 +1,48 @@
+name: Worker / template proposal
+description: Propose a new worker role or task template (recipe) for the baithak.
+title: "[worker] "
+labels: ["worker-template", "needs discussion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A worker/template is only as good as its gate: if the Boss cannot
+        check the output, it cannot merge. Propose the check along with
+        the worker. Coding template is first, Research second — proposals
+        outside those should say why now.
+  - type: input
+    id: name
+    attributes:
+      label: Worker / template name
+      placeholder: "e.g. Hindi Docs Writer"
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: What job does it do?
+      description: Input contract (what the Boss hands it) and output contract (what it must return).
+    validations:
+      required: true
+  - type: textarea
+    id: gate
+    attributes:
+      label: How does the Boss check it?
+      description: The gate/tests that catch garbar — including a failing example the gate must reject.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example goal
+      description: One real goal in Hindi/Hinglish/English this worker would take, and what "passed" looks like.
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraint check
+      options:
+        - label: Runs with the mock provider / local model, no paid API required
+        - label: Output is treated as untrusted and validated before merge
+        - label: I can contribute it (or help test it) under MIT / CC BY 4.0
