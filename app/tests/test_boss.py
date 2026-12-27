@@ -863,6 +863,91 @@ class TestLedgerSigning(BossTestCase):
         self.assertNotIn("not-a-real-key-value", str(ctx.exception))
 
 
+class TestParallelWorkers(BossTestCase):
+    """Optional parallel execution: workers concurrent, boss order fixed."""
+
+    def _tasks(self, n=4):
+        return [make_task(f"P-{i}", (f"out{i}.md",)) for i in range(n)]
+
+    def test_parallel_wave_actually_runs_concurrently(self):
+        import threading
+        barrier = threading.Barrier(3, timeout=10)
+
+        def factory(task, attempt, feedback):
+            def behaviour(t, jail):
+                if t["wave"] > 1:
+                    barrier.wait()  # only passes if 3 run at once
+                return write_and_submit(
+                    {t["outputs"][0]: GOOD_MD})(t, jail)
+            return ScriptedWorker([behaviour])
+        boss = self.make_boss(parallel_workers=3, wave_size=3)
+        result = boss.run_goal("Parallel goal", self._tasks(4),
+                               worker_factory=factory)
+        self.assertEqual(result["status"], "done")
+        self.assertEqual([t["task_id"] for t in result["tasks"]],
+                         ["P-0", "P-1", "P-2", "P-3"])
+        # Verdicts ledgered in contract order, pilot first.
+        self.assertEqual(
+            [e["task_id"] for e in self.events("verdict")],
+            ["P-0", "P-1", "P-2", "P-3"])
+        self.assertEqual(boss.ledger.count_passed(), 4)
+
+    def test_parallel_reject_then_retry_with_feedback(self):
+        def factory(task, attempt, feedback):
+            if task["id"] == "P-2" and attempt == 1:
+                return ScriptedWorker([write_and_submit(
+                    {"out2.md": "# Report\n\nTODO: baad mein\n"})])
+            return ScriptedWorker([write_and_submit(
+                {task["outputs"][0]: GOOD_MD})])
+        boss = self.make_boss(parallel_workers=3, wave_size=3)
+        result = boss.run_goal("Retry goal", self._tasks(4),
+                               worker_factory=factory)
+        self.assertEqual(result["status"], "done")
+        retried = result["tasks"][2]
+        self.assertEqual(retried["attempts"], 2)
+        self.assertEqual(len(retried["feedback"]), 1)
+        self.assertIn(retried["feedback"][0]["verdict"],
+                      ("REWORK", "REJECT"))
+        # Round 1 verdicts in contract order, retry verdict last.
+        self.assertEqual(
+            [(e["task_id"], e["attempt"]) for e in self.events("verdict")],
+            [("P-0", 1), ("P-1", 1), ("P-2", 1), ("P-3", 1), ("P-2", 2)])
+        self.assertEqual(boss.ledger.count_passed(), 4)
+        self.assertTrue((self.output / "out2.md").is_file())
+
+    def test_parallel_merge_conflict_is_deterministic(self):
+        # Two wave tasks declare the same output with different bytes:
+        # first in contract order merges, second rejects + escalates.
+        tasks = [make_task("P-0", ("pilot.md",)),
+                 make_task("P-1", ("shared.md",)),
+                 make_task("P-2", ("shared.md",))]
+        contents = {"P-0": "# Pilot\n\nok\n",
+                    "P-1": "# First\n\npehla\n",
+                    "P-2": "# Second\n\ndusra\n"}
+
+        def factory(task, attempt, feedback):
+            return ScriptedWorker([write_and_submit(
+                {task["outputs"][0]: contents[task["id"]]})])
+        boss = self.make_boss(parallel_workers=2, wave_size=2,
+                              max_rework=0)
+        result = boss.run_goal("Conflict goal", tasks,
+                               worker_factory=factory)
+        self.assertEqual([t["status"] for t in result["tasks"]],
+                         ["passed", "passed", "escalated"])
+        self.assertEqual((self.output / "shared.md").read_text("utf-8"),
+                         "# First\n\npehla\n")
+
+    def test_default_is_sequential_and_override_validated(self):
+        boss = self.make_boss()
+        self.assertEqual(boss.parallel_workers, 1)
+        with self.assertRaises(BossError):
+            self.make_boss(parallel_workers=0)
+        with self.assertRaises(BossError):
+            self.make_boss(parallel_workers=True)
+        with self.assertRaises(BossError):
+            boss.run_goal("Goal", [make_task()], parallel_workers=0)
+
+
 class TestConvenience(BossTestCase):
     def test_run_boss_loop_with_ledger_path(self):
         result = run_boss_loop(

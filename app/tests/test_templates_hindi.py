@@ -453,5 +453,89 @@ class EvidenceTests(unittest.TestCase):
         self.assertLessEqual(imported, allowed, imported)
 
 
+class Wave11NewTemplateTests(unittest.TestCase):
+    """Task 89: five new templates, same gates as the original 8."""
+
+    NEW_IDS = (
+        "coding-hindi-bill-banao",
+        "coding-hinglish-stock-ginti",
+        "research-hindi-yojana-notes",
+        "research-hinglish-school-notes",
+        "docs-hindi-faq",
+    )
+
+    def test_five_new_templates_present_total_thirteen(self):
+        ids = {t["id"] for t in ALL}
+        for new_id in self.NEW_IDS:
+            self.assertIn(new_id, ids)
+        self.assertEqual(len(ALL), 13)
+
+    def test_new_template_category_and_language_mix(self):
+        new = [get_template(i) for i in self.NEW_IDS]
+        self.assertEqual(
+            [t["category"] for t in new],
+            ["coding", "coding", "research", "research", "docs"])
+        self.assertEqual(
+            [t["language"] for t in new],
+            ["hindi", "hinglish", "hindi", "hinglish", "hindi"])
+        # Pack totals after Wave 11.
+        self.assertEqual(len(BY_CATEGORY["coding"]), 5)
+        self.assertEqual(len(BY_CATEGORY["research"]), 5)
+        self.assertEqual(len(BY_CATEGORY["docs"]), 3)
+
+    def test_new_plans_contracts_valid_and_offline(self):
+        for new_id in self.NEW_IDS:
+            plan = build_template_plan(new_id)
+            self.assertIs(plan["network"], False, new_id)
+            self.assertEqual(plan["budget_inr"], 0, new_id)
+            self.assertEqual(plan["goal"],
+                             get_template(new_id)["goal"], new_id)
+            for contract in plan["contracts"]:
+                result = validate_contract(contract)
+                self.assertTrue(result["ok"], (new_id, result))
+                self.assertEqual(result["warnings"], [],
+                                 (new_id, result))
+
+    def test_new_sample_outputs_pass_hindi_gate(self):
+        for new_id in self.NEW_IDS:
+            template = get_template(new_id)
+            gate = check_hindi_output(
+                template["sample_output"],
+                language=template["output_language"],
+                required_sections=template["required_sections"])
+            self.assertTrue(gate["ok"], (new_id, gate))
+            self.assertIn("output_language", gate["checks_run"])
+
+    def test_new_research_samples_pass_citation_gate_via_pack(self):
+        # Citation resolution against each template's labelled
+        # sample sources is proven by the pack validator, which
+        # must now count all 13 samples as passed.
+        result = validate_template_pack()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["template_count"], 13)
+        self.assertEqual(result["sample_gates_passed"], 13)
+
+    def test_new_hindi_templates_byte_exact_nukta(self):
+        for new_id in self.NEW_IDS:
+            template = get_template(new_id)
+            blob = template["goal"] + template["sample_output"]
+            self.assertNotIn(PRECOMPOSED_UTF8,
+                             blob.encode("utf-8"), new_id)
+            self.assertTrue(unicodedata.is_normalized("NFC", blob),
+                            new_id)
+            if template["language"] == "hindi":
+                self.assertIn(NUKTA_UTF8, blob.encode("utf-8"),
+                              new_id)
+
+    def test_new_docs_faq_sections(self):
+        template = get_template("docs-hindi-faq")
+        self.assertEqual(template["required_sections"],
+                         ["आम सवाल", "जवाब", "मदद"])
+        plan = build_template_plan("docs-hindi-faq")
+        self.assertEqual(plan["outputs"],
+                         ["docs/faq-hindi.md",
+                          "docs/jaanch-report.json"])
+
+
 if __name__ == "__main__":
     unittest.main()

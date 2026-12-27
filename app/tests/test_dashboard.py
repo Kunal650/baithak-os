@@ -20,7 +20,9 @@ from baithak.dashboard import (  # noqa: E402
     format_rupees,
     load_entries,
     main,
+    recent_verdicts,
     render_dashboard,
+    wave_progress,
     write_dashboard,
 )
 
@@ -526,6 +528,92 @@ class SigningTests(unittest.TestCase):
             with self.assertRaises(ValueError) as ctx:
                 compute_stats([], signing_key=bad)
             self.assertNotIn("secret-key", str(ctx.exception))
+
+
+class LiveLedgerViewTests(unittest.TestCase):
+    """Wave 11 Task 91: recent verdicts timeline + wave bars."""
+
+    ENTRIES = [
+        {"id": 1, "wave": 1, "title": "Gap", "actor": "boss",
+         "verdict": "PASS", "date": "2026-12-27", "reason": "checked"},
+        {"id": 2, "wave": 1, "title": "Arch", "actor": "boss",
+         "verdict": "REJECT", "reason": "garbar"},
+        {"id": 2, "wave": 1, "title": "Arch", "actor": "boss",
+         "verdict": "PASS", "reason": "retry ok"},
+        {"id": 3, "wave": 2, "title": "Dash", "status": "running"},
+        {"id": 4, "wave": 2, "title": "Claim", "actor": "worker",
+         "verdict": "PASS"},
+        {"id": 5, "title": "No wave", "verdict": "REWORK"},
+    ]
+
+    def test_recent_verdicts_newest_first_with_actor_labels(self):
+        verdicts = recent_verdicts(self.ENTRIES)
+        self.assertEqual([v.verdict for v in verdicts],
+                         ["rework", "pass", "pass", "reject", "pass"])
+        self.assertEqual([v.actor for v in verdicts],
+                         ["unrecorded", "worker", "boss", "boss", "boss"])
+        self.assertEqual(verdicts[-1].title, "Gap")
+        self.assertEqual(len(recent_verdicts(self.ENTRIES, limit=2)), 2)
+        self.assertEqual(recent_verdicts(self.ENTRIES, limit=0), [])
+        with self.assertRaises(ValueError):
+            recent_verdicts(self.ENTRIES, limit=-1)
+
+    def test_wave_progress_unique_tasks_latest_state_wins(self):
+        waves = wave_progress(self.ENTRIES)
+        self.assertEqual([w.wave for w in waves], [1, 2, None])
+        # Wave 1: task 2 reject-then-pass counts passed, not rejected.
+        self.assertEqual((waves[0].tasks, waves[0].passed,
+                          waves[0].rejected), (2, 2, 0))
+        self.assertEqual(waves[0].percent, 100.0)
+        self.assertEqual((waves[1].tasks, waves[1].passed,
+                          waves[1].running), (2, 1, 1))
+        self.assertEqual((waves[2].tasks, waves[2].rejected), (1, 1))
+
+    def test_live_section_rendered_escaped(self):
+        entries = self.ENTRIES + [
+            {"id": 9, "wave": 2, "actor": "boss", "verdict": "REJECT",
+             "title": "<script>alert(1)</script>", "reason": "<b>x</b>"}]
+        html = render_dashboard(entries)
+        self.assertIn("Live ledger", html)
+        self.assertIn("Recent verdicts", html)
+        self.assertIn("Wave progress", html)
+        self.assertIn("हाल के फैसले", html)
+        self.assertIn('class="timeline"', html)
+        self.assertIn("2/2 · 100.0%", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        # Newest verdict appears before older ones in the timeline.
+        self.assertLess(html.index("&lt;script&gt;"),
+                        html.index("Gap</strong>"))
+
+    def test_empty_live_section_honest(self):
+        html = render_dashboard([])
+        self.assertIn("No verdicts recorded yet.", html)
+        self.assertEqual(wave_progress([]), [])
+        self.assertEqual(recent_verdicts([]), [])
+
+    def test_signed_mode_forged_and_worker_verdicts_excluded(self):
+        key = SigningTests.KEY
+        signer = SigningTests()
+        entries = [
+            signer.signed({"id": 1, "wave": 1, "actor": "boss",
+                           "verdict": "PASS", "title": "Real"}),
+            {"id": 1, "wave": 1, "actor": "boss", "verdict": "REJECT",
+             "title": "Forged reject"},  # unsigned: must not override
+            {"id": 2, "wave": 1, "actor": "worker", "verdict": "PASS",
+             "title": "Worker claim"},
+        ]
+        verdicts = recent_verdicts(entries, signing_key=key)
+        self.assertEqual([v.title for v in verdicts], ["Real"])
+        waves = wave_progress(entries, signing_key=key)
+        self.assertEqual((waves[0].tasks, waves[0].passed,
+                          waves[0].rejected, waves[0].other),
+                         (2, 1, 0, 1))
+        html = render_dashboard(entries, signing_key=key)
+        timeline = html.split('class="timeline"')[1].split("</ol>")[0]
+        self.assertIn("Real", timeline)
+        self.assertNotIn("Forged reject", timeline)
+        self.assertNotIn("Worker claim", timeline)
 
 
 if __name__ == "__main__":
