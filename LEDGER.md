@@ -1,4 +1,4 @@
-# BaithakOS Ledger — 63/600
+# BaithakOS Ledger — 67/600
 
 Count = specialist agent-tasks checked and passed by Muse (boss).
 Started tasks do not count. Rejected work does not count.
@@ -102,9 +102,23 @@ Cost so far: ₹0 · Income: ₹0 · Users: 0 · Stars: 0 (repo not pushed yet)
 |---|------|------|--------|
 | 59 | 8 | Final push tree refresh (current numbers) | ✅ passed (578 tests, gate READY except login) |
 | 60 | 8 | WAVE4-7 reports | ✅ passed (boss-checked) |
-| 61 | 8 | Episode 1 full narration render | running |
-| 62 | 8 | Episode 1 scenes 1-2 animation | running |
-| 63 | 8 | Reel cuts pack (3 vertical) | running |
+| 61 | 8 | Episode 1 full narration render | ✅ rendered 9:46, awaiting voice pass |
+| 62 | 8 | Episode 1 scenes 1-2 animation | ✅ passed (boss probe + motion QA) |
+| 63 | 8 | Reel cuts pack (3 vertical) | ✅ passed (motion QA, board 65/600 snapshot) |
 | 64 | 8 | Ollama smoke honest check | ✅ done — not installed, no fake run |
 | 65 | 8 | baithak models command + version | ✅ passed (boss smoke) |
 | 66 | 8 | Demo GIF shrink <2MB | ✅ passed (1.8MB) |
+| 67 | 8 | GitHub repo created + pushed (Kunal650/baithak-os) | ✅ passed (remote verified, author Kunal Kumar Roshan) |
+
+## Wave 9 (Episode 1 scenes + repo upkeep)
+
+| # | Wave | Task | Status |
+|---|------|------|--------|
+| 68 | 9 | Scenes 3-4 animation 1080p | running |
+| 69 | 9 | Scenes 6-7 animation 1080p | running |
+| 70 | 9 | Scenes 8-9 animation 1080p | running |
+| 71 | 9 | Scenes 10-11 animation 1080p | running |
+| 72 | 9 | Episode assembly + captions SRT | running |
+| 73 | 9 | Thumbnails A/B final | running |
+| 74 | 9 | CI workflow + repo board update | running |
+| 75 | 9 | HF Space final pack refresh | running |
