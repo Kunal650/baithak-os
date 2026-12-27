@@ -1,4 +1,4 @@
-# BaithakOS Ledger — 77/600
+# BaithakOS Ledger — 78/600
 
 Count = specialist agent-tasks checked and passed by Muse (boss).
 Started tasks do not count. Rejected work does not count.
@@ -129,7 +129,7 @@ Cost so far: ₹0 · Income: ₹0 · Users: 0 · Stars: 0 (repo not pushed yet)
 |---|------|------|--------|
 | 76 | 10 | Scenes 1-2 full narration duration | running |
 | 77 | 10 | Scene 5 full narration duration | running |
-| 78 | 10 | English SRT captions | running |
+| 78 | 10 | English SRT captions | ✅ passed (132 cues verified) |
 | 79 | 10 | Episode 1 final assembly render | running |
 | 80 | 10 | Episode 2 script | running |
 | 81 | 10 | Repo board update push prep | ✅ passed (boss synced+pushed) |

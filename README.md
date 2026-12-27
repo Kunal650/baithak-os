@@ -16,12 +16,12 @@ merges only what passes. Every task goes into a public ledger.
 > | **61 / 600** tasks boss-checked and passed | **₹0** | **₹0** | **0** | **0** |
 >
 > Status on 2026-12-27: Waves 1–7 plus 3 Wave 8 tasks (61 tasks) passed boss check
-> (77/600; see `LEDGER.md` — Wave 8 is in progress and its running
+> (78/600; see `LEDGER.md` — Wave 8 is in progress and its running
 > tasks do not count yet). The full test suite was re-run in this
 > exact repo-ready layout on 2026-12-27 — **578/578 tests passing**
 > (Python standard
 > library only), including the injection red-team suite whose Wave 4
-> holes were fixed in Waves 5–6. **The public repo is not pushed yet and
+> holes were fixed in Waves 5–6. **The public repo is live at github.com/Kunal650/baithak-os and
 > there is no release to install**, but the offline demo below is runnable
 > locally from source today (see Quickstart). Zeros are shown as zeros.
 > When these numbers change, this table and the ledger change in the same
@@ -92,7 +92,7 @@ entries, never silent edits.
 
 ## Quickstart — runnable locally from source
 
-The public repo is not pushed yet, so there is no honest `git clone` or
+Clone: `git clone https://github.com/Kunal650/baithak-os.git` — or
 install command to give you today. From a local checkout of this project,
 the demo runs offline — no signup, no API key, no network, ₹0. You need
 Python 3.11 or newer; there is nothing to install (standard library only).
@@ -168,8 +168,8 @@ pass/reject, cost, and proof. Rejections are listed, not hidden. Human
 contributions, when they exist, are credited separately and never counted
 toward the 600 agent-tasks.
 
-Current board (2026-12-27): **77/600 passed · cost ₹0 · income ₹0 ·
-users 0 · stars 0 · repo not pushed yet.**
+Current board (2026-12-27): **78/600 passed · cost ₹0 · income ₹0 ·
+users 0 · stars 0 at push (2026-12-27).**
 
 ## Roadmap (waves, not date promises)
 
